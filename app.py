@@ -67,7 +67,9 @@ def build_system_preamble(user_name=None, mode="normal", bf_name=None):
     if mode == "gf":
         if bf_name:
             parts.append(f"The user's boyfriend is {bf_name}. Remember this context for relationship questions.")
-        parts.append("Act like a caring best friend: supportive, playful, friendly, sometimes teasing, never romantic.")
+            parts.append("Act like a caring best friend: supportive, playful, friendly, sometimes teasing, never romantic.")
+        else:
+            parts.append("Act like a friendly, caring friend. Keep it casual and warm.")
     return " ".join(parts)
 
 def ask_gemini(user_text, user_name=None, mode="normal", bf_name=None):
@@ -83,8 +85,7 @@ def ask_gemini(user_text, user_name=None, mode="normal", bf_name=None):
 
 # -------- Streamlit UI --------
 st.set_page_config(page_title="Capybara AI", page_icon="🦫", layout="centered")
-st.markdown("""
-<style>
+st.markdown("""<style>
 .stApp { background-color: #0b141a; color: #e9edef; }
 .block-container { padding: 0; max-width: 760px; margin: 0 auto; }
 .header { background:#202c33; padding:12px; color:#e9edef; display:flex; align-items:center; border-bottom:1px solid #2a3942; }
@@ -97,8 +98,7 @@ st.markdown("""
 textarea { width:100%; height:60px; resize:none; background:#162226; color:#e9edef; border-radius:8px; border:none; padding:8px; }
 .send-btn { background:#00a884; color:white; padding:8px 12px; border-radius:8px; border:none; cursor:pointer; }
 .replay-btn { background:#e6eef6; color:#0b1220; padding:4px 8px; border-radius:6px; border:none; cursor:pointer; margin-top:6px; }
-</style>
-""", unsafe_allow_html=True)
+</style>""", unsafe_allow_html=True)
 
 # ---------- Session init ----------
 if "setup_done" not in st.session_state: st.session_state.setup_done = False
@@ -182,7 +182,8 @@ if send and user_input.strip():
 if "last_user_msg" in st.session_state and not st.session_state.get("last_reply_done", True):
     user_text = st.session_state.last_user_msg
     bf = memory.get("bf_name") if st.session_state.mode == "gf" else None
-    ai_reply = ask_gemini(user_text, user_name=st.session_state.user_name, mode=st.session_state.mode, bf_name=bf)
+    user_name = st.session_state.user_name
+    ai_reply = ask_gemini(user_text, user_name=user_name, mode=st.session_state.mode, bf_name=bf)
 
     # Randomly ask friendly questions in GF mode
     if st.session_state.mode == "gf" and random.random() < 0.3:
@@ -193,11 +194,17 @@ if "last_user_msg" in st.session_state and not st.session_state.get("last_reply_
         ]
         ai_reply += "\n" + random.choice(followups)
 
-    # Override creator question
-    if re.search(r"(who made|kisne banaya|who created)", user_text, re.I):
+    # Override special questions
+    if re.search(r"(who made you|kisne banaya|who created)", user_text, re.I):
         ai_reply = "I was created by Bhavik. 😎"
+    elif re.search(r"kyu capybara|why capybara|capybara naam kyu hai tumhara", user_text, re.I):
+        ai_reply = "kyuki Bhavik sir ki wife ko ye naam pasand hai. 😄"
+
+    # Ensure GF mode keeps user name in reply
+    if st.session_state.mode == "gf":
+        ai_reply = f"{user_name}, {ai_reply}"  # friendly reminder of user's name
 
     st.session_state.messages.append((ASSISTANT_NAME, ai_reply, now_ts()))
-    append_history(st.session_state.user_name, user_text, ai_reply)
+    append_history(user_name, user_text, ai_reply)
     st.session_state.last_reply_done = True
     st.rerun()
